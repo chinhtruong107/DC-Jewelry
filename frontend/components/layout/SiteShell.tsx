@@ -5,6 +5,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import BackToTop from "./BackToTop";
 import ChatBox from "./ChatBox";
 import Footer from "./Footer";
 import Header from "./Header";
@@ -44,6 +45,7 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
         <Header />
         <main className="flex-grow">{children}</main>
         {!isCheckoutRoute && <Footer />}
+        {!isCheckoutRoute && <BackToTop />}
         {!isCheckoutRoute && <ChatBox />}
       </div>
     </>

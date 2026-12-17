@@ -3,6 +3,7 @@
 import Features from "@/components/product/Features";
 import ProductBreadcrumb from "@/components/product/ProductBreadcrumb";
 import ProductNotFound from "@/components/product/ProductNotFound";
+import RecentlyViewed from "@/components/product/RecentlyViewed";
 import RelatedProducts from "@/components/product/RelatedProducts";
 import ShareProduct from "@/components/product/ShareProduct";
 import { useCart } from "@/context/CartContext";
@@ -472,6 +473,7 @@ export default function ProductPageClient() {
 
         <Features />
         <RelatedProducts product={product} />
+        <RecentlyViewed productId={product.id} />
       </div>
     </main>
   );

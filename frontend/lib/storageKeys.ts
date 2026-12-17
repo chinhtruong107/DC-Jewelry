@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   guestFavorites: "ducchinh_favorites_guest",
   firstVisitPromoSeen: "ducchinh_first_visit_promo_seen",
   pendingVnpayOrder: "ducchinh_pending_vnpay_order",
+  recentlyViewed: "ducchinh_recently_viewed",
 } as const;
 
 type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

@@ -96,7 +96,9 @@ pipeline {
                             continue
                         fi
 
-                        docker build --tag "$IMAGE" "./$APP"
+                        # Without attestations each build is one ECR entry, not three,
+                        # so the lifecycle policy keeps the full number of releases.
+                        docker build --provenance=false --sbom=false --tag "$IMAGE" "./$APP"
                         docker push "$IMAGE"
                     done
 

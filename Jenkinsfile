@@ -1,20 +1,34 @@
-// Every branch and pull request is tested. Only main publishes images to ECR.
+// Every branch and pull request is tested. main also publishes images to ECR
+// and, after manual approval, releases them to EKS.
+//
+// To roll back: Build with Parameters on main, and set ROLLBACK_TAG.
 pipeline {
     agent any
 
     options {
         disableConcurrentBuilds()
-        timeout(time: 60, unit: 'MINUTES')
+        timeout(time: 90, unit: 'MINUTES')
         timestamps()
         buildDiscarder(logRotator(numToKeepStr: '20'))
     }
 
+    parameters {
+        string(
+            name: 'ROLLBACK_TAG',
+            defaultValue: '',
+            description: 'Leave empty for a normal build. Set an existing ECR tag (sha-<commit>) to release it again without testing or building.'
+        )
+    }
+
     environment {
         AWS_DEFAULT_REGION = 'ap-southeast-1'
+        EKS_CLUSTER = 'dcjewelry-eks'
+        PLATFORM_REPOSITORY = 'https://github.com/chinhtruong107/DC-Jewelry-K3s-Platform.git'
     }
 
     stages {
         stage('Test') {
+            when { expression { !params.ROLLBACK_TAG?.trim() } }
             parallel {
                 stage('Backend') {
                     agent {
@@ -66,7 +80,10 @@ pipeline {
         }
 
         stage('Build and push images') {
-            when { branch 'main' }
+            when {
+                branch 'main'
+                expression { !params.ROLLBACK_TAG?.trim() }
+            }
             steps {
                 // Remove .env, vendor, node_modules, and other test output so
                 // that none of it can be copied into an image.
@@ -106,6 +123,28 @@ pipeline {
                 '''
             }
         }
+
+        stage('Deploy to EKS') {
+            when { branch 'main' }
+            steps {
+                script {
+                    env.RELEASE_TAG = params.ROLLBACK_TAG?.trim() ?: "sha-${env.GIT_COMMIT}"
+                }
+                timeout(time: 30, unit: 'MINUTES') {
+                    input message: "Deploy ${env.RELEASE_TAG} to production?", ok: 'Deploy'
+                }
+                // Cluster access also comes from the Control Node IAM role.
+                sh '''
+                    set -eu
+                    export KUBECONFIG="$WORKSPACE/.kubeconfig"
+                    aws eks update-kubeconfig --name "$EKS_CLUSTER"
+
+                    rm -rf platform
+                    git clone --depth 1 "$PLATFORM_REPOSITORY" platform
+                    IMAGE_TAG="$RELEASE_TAG" bash platform/scripts/deploy.sh aws-domain
+                '''
+            }
+        }
     }
 
     post {
@@ -120,7 +159,7 @@ pipeline {
                         sh '''
                             MESSAGE="Jenkins $RESULT
 Job: $JOB_NAME #$BUILD_NUMBER
-Commit: $GIT_COMMIT
+Version: ${RELEASE_TAG:-sha-$GIT_COMMIT}
 Log: $BUILD_URL"
                             curl -fsS -o /dev/null -X POST \
                                 "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
